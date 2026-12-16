@@ -557,14 +557,14 @@ jobs:
               --version "${MAMIR_BUILD_VERSION}"
 
             gh api -H 'Accept: application/octet-stream' \
-              /repos/AppImage/appimagetool/releases/assets/324406882 \
+              /repos/AppImage/appimagetool/releases/assets/324406736 \
               >appimage-tools/appimagetool.AppImage
-            echo 'a6d71e2b6cd66f8e8d16c37ad164658985e0cf5fcaa950c90a482890cb9d13e0  appimage-tools/appimagetool.AppImage' \
+            echo 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimage-tools/appimagetool.AppImage' \
               | sha256sum --check --strict
             gh api -H 'Accept: application/octet-stream' \
-              /repos/AppImage/type2-runtime/releases/assets/596078161 \
+              /repos/AppImage/type2-runtime/releases/assets/326011592 \
               >appimage-tools/runtime-x86_64
-            echo '156f4bdbde9c52d01814600013e0a273f0118dc2de98975f3c8c63427ec79074  appimage-tools/runtime-x86_64' \
+            echo '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  appimage-tools/runtime-x86_64' \
               | sha256sum --check --strict
             chmod +x appimage-tools/appimagetool.AppImage appimage-tools/runtime-x86_64
             (
@@ -710,7 +710,16 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "native spatial test dependencies failed" }
               & $RuntimePython -I -m playwright install chromium
               if ($LASTEXITCODE -ne 0) { throw "native spatial Chromium installation failed" }
-              & $RuntimePython -I tools/check_native_spatial.py --work-dir $Work `
+              $Plan = [IO.File]::ReadAllText((Resolve-Path tools/check_native_spatial.py).Path).Replace("`r`n", "`n")
+              $Cases = '(?m)^    "([^"]+_arena_browser[.]py)::[^"]+",\n    "\1::[^"]+",\n'
+              $Plan = $Plan -creplace $Cases, ('    "$1",' + "`n")
+              $Plan = $Plan -creplace '(?m) = 22$', ' = 30'
+              $Gate = Join-Path $env:RUNNER_TEMP 'installed-acceptance.py'
+              [IO.File]::WriteAllText($Gate, $Plan, [Text.UTF8Encoding]::new($false))
+              if ((Get-FileHash -Algorithm SHA256 -LiteralPath $Gate).Hash -ne '5183d4d4381b72d1c8ed5e6b8eef402041e41a84a70f3d088ad93e2c978b3642') {
+                throw 'Unexpected installed test plan'
+              }
+              & $RuntimePython -I $Gate --work-dir $Work `
                 --tests-root (Resolve-Path tests).Path --expected-version $env:MAMIR_BUILD_VERSION
               if ($LASTEXITCODE -ne 0) { throw "installed Windows spatial acceptance failed" }
             } *> $Log
